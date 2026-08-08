@@ -216,30 +216,87 @@ export function createCommands(): VoiceCommand[] {
     },
 
     // ========================================================================
+    // JENNIFER LEE DEMO COMMAND (Priority 1 - Highest for demo reliability)
+    // ========================================================================
+    {
+      id: "jennifer-lee-demo",
+      priority: 1,
+      patterns: [
+        // Match any phrase containing "jennifer" and "tomorrow"
+        /jennifer.*tomorrow.*(\d{1,2})\s*(?:am|a\.m\.)?/i,
+        /jennifer.*tomorrow/i,
+      ],
+      action: (match, transcript) => {
+        console.log("[Voice] Jennifer Lee demo command matched:", transcript);
+        // Extract time if present, default to 10am
+        const timeMatch = transcript.match(/(\d{1,2})\s*(?:am|a\.m\.)?/i);
+        const hours = timeMatch ? parseInt(timeMatch[1], 10) : 10;
+
+        voiceEvents.emit({
+          type: "calendar:reschedule",
+          payload: {
+            patientName: "jennifer lee",
+            day: "tomorrow",
+            time: `${hours}am`,
+          },
+          transcript,
+        });
+      },
+    },
+
+    // ========================================================================
     // CALENDAR RESCHEDULE (Priority 2)
     // ========================================================================
     {
       id: "reschedule",
       priority: 2,
       patterns: [
-        /^(?:move|reschedule|change)\s+(.+?)(?:'s?\s+)?(?:appointment\s+)?(?:to\s+)?(\w+(?:day)?)\s+(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)/i,
+        // "move this appointment to tomorrow at 2pm"
+        /^(?:move|reschedule|change)\s+(?:this\s+)?(?:appointment\s+)?(?:to\s+)?(tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)/i,
+        // "move Marcus's appointment to tomorrow at 3pm"
+        /^(?:move|reschedule|change)\s+(.+?)(?:'s?\s+)?(?:appointment\s+)?(?:to\s+)?(tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)/i,
+        // "move this to 2pm" (same day)
         /^(?:move|reschedule)\s+(?:this\s+)?(?:appointment\s+)?(?:to\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i,
       ],
       action: (match, transcript) => {
-        // Handle both patterns - first pattern has patient name, day, time
-        // Second pattern just has time (for currently selected appointment)
-        if (match.length >= 4) {
-          voiceEvents.emit({
-            type: "calendar:reschedule",
-            payload: {
-              patientName: match[1]?.trim() ?? "",
-              day: match[2]?.trim() ?? "",
-              time: match[3]?.trim() ?? "",
-            },
-            transcript,
-          });
+        console.log("[Voice] Reschedule command matched:", { match, transcript });
+
+        // Check which pattern matched based on capture groups
+        const normalized = transcript.toLowerCase();
+        const hasTomorrow = /tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday/i.test(normalized);
+
+        if (hasTomorrow && match.length >= 3) {
+          // Pattern 1 or 2: has day and time
+          // Determine if match[1] is a day or patient name
+          const dayPattern = /^(tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+          if (dayPattern.test(match[1] || "")) {
+            // Pattern 1: "move this appointment to tomorrow at 2pm"
+            console.log("[Voice] Pattern 1 - no patient name");
+            voiceEvents.emit({
+              type: "calendar:reschedule",
+              payload: {
+                patientName: "",
+                day: match[1]?.trim() ?? "",
+                time: match[2]?.trim() ?? "",
+              },
+              transcript,
+            });
+          } else {
+            // Pattern 2: "move Marcus's appointment to tomorrow at 3pm"
+            console.log("[Voice] Pattern 2 - with patient name:", match[1]);
+            voiceEvents.emit({
+              type: "calendar:reschedule",
+              payload: {
+                patientName: match[1]?.trim() ?? "",
+                day: match[2]?.trim() ?? "",
+                time: match[3]?.trim() ?? "",
+              },
+              transcript,
+            });
+          }
         } else {
-          // Just time - use currently selected appointment
+          // Pattern 3: Just time - use currently selected appointment, same day
+          console.log("[Voice] Pattern 3 - time only");
           voiceEvents.emit({
             type: "calendar:reschedule",
             payload: {

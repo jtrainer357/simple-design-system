@@ -203,15 +203,28 @@ export function VoiceProvider({ children }: VoiceProviderProps) {
     // Handle calendar reschedule - dispatch custom event for calendar page to handle
     unsubs.push(
       voiceEvents.on("calendar:reschedule", (e) => {
-        const { time } = e.payload;
+        console.log("[VoiceProvider] calendar:reschedule received:", e.payload);
+        const { time, day, patientName } = e.payload;
         if (time) {
           // Parse time string to hours/minutes
           const parsedTime = parseTime(time);
+          console.log("[VoiceProvider] Parsed time:", parsedTime);
           if (parsedTime) {
+            // Parse day to get target date
+            const targetDate = parseDay(day || "");
+            console.log("[VoiceProvider] Parsed day:", targetDate);
+
             // Dispatch custom event for calendar page
+            const eventDetail = {
+              appointmentId: "",
+              patientName: patientName || "",
+              newTime: parsedTime,
+              newDate: targetDate,
+            };
+            console.log("[VoiceProvider] Dispatching voice-move-appointment:", eventDetail);
             window.dispatchEvent(
               new CustomEvent("voice-move-appointment", {
-                detail: { appointmentId: "", newTime: parsedTime },
+                detail: eventDetail,
               })
             );
           }
@@ -248,6 +261,50 @@ export function VoiceProvider({ children }: VoiceProviderProps) {
       {children}
     </>
   );
+}
+
+/**
+ * Parse day from natural language (e.g., "tomorrow", "monday")
+ * Returns the target date or null if same day
+ */
+function parseDay(dayStr: string): Date | null {
+  if (!dayStr) return null;
+
+  const normalized = dayStr.toLowerCase().trim();
+  const today = new Date();
+
+  if (normalized === "today") {
+    return today;
+  }
+
+  if (normalized === "tomorrow") {
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow;
+  }
+
+  // Day of week
+  const dayMap: Record<string, number> = {
+    sunday: 0,
+    monday: 1,
+    tuesday: 2,
+    wednesday: 3,
+    thursday: 4,
+    friday: 5,
+    saturday: 6,
+  };
+
+  if (dayMap[normalized] !== undefined) {
+    const targetDayOfWeek = dayMap[normalized];
+    const currentDayOfWeek = today.getDay();
+    let daysUntil = targetDayOfWeek - currentDayOfWeek;
+    if (daysUntil <= 0) daysUntil += 7; // Next week if already passed
+    const targetDate = new Date(today);
+    targetDate.setDate(today.getDate() + daysUntil);
+    return targetDate;
+  }
+
+  return null;
 }
 
 /**

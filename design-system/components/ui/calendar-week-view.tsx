@@ -163,31 +163,33 @@ export function CalendarWeekView({
                           }}
                           transition={{
                             type: "spring",
-                            stiffness: 300,
-                            damping: 30,
+                            stiffness: 200,
+                            damping: 25,
+                            duration: 0.8,
                           }}
                           style={{ height }}
                         >
                           <motion.div
                             className={cn(
                               "h-full rounded-md",
-                              isSelected && "ring-teal ring-2 ring-offset-1"
+                              isSelected && "ring-teal ring-2 ring-offset-1",
+                              event.justMoved && "ring-4 ring-emerald-400"
                             )}
                             animate={
                               event.justMoved
                                 ? {
-                                    borderColor: ["transparent", "rgb(16 185 129)", "transparent"],
+                                    scale: [1, 1.08, 1.04],
                                     boxShadow: [
                                       "0 0 0 0 rgba(16, 185, 129, 0)",
-                                      "0 0 0 4px rgba(16, 185, 129, 0.3)",
-                                      "0 0 0 0 rgba(16, 185, 129, 0)",
+                                      "0 0 20px 8px rgba(16, 185, 129, 0.6)",
+                                      "0 0 10px 4px rgba(16, 185, 129, 0.3)",
                                     ],
                                   }
                                 : {}
                             }
                             transition={{
-                              duration: 0.8,
-                              ease: "easeInOut",
+                              duration: 1.2,
+                              ease: "easeOut",
                             }}
                           >
                             <CalendarEventCard

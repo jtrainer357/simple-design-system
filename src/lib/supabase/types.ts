@@ -152,11 +152,19 @@ export type Database = {
           start_time: string;
           end_time: string;
           duration_minutes: number;
-          status: "Scheduled" | "Completed" | "No-Show" | "Cancelled";
+          status: "Scheduled" | "Confirmed" | "Checked-In" | "In Session" | "Completed" | "No-Show" | "Cancelled";
           service_type: string;
           cpt_code: string | null;
           location: string | null;
           notes: string | null;
+          appointment_type: string | null;
+          format: "in_person" | "telehealth" | null;
+          room: string | null;
+          recurring_group_id: string | null;
+          recurring_pattern: "weekly" | "biweekly" | "monthly" | null;
+          cancelled_reason: "patient" | "provider" | "other" | null;
+          cancelled_at: string | null;
+          provider_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -169,11 +177,19 @@ export type Database = {
           start_time: string;
           end_time: string;
           duration_minutes: number;
-          status: "Scheduled" | "Completed" | "No-Show" | "Cancelled";
+          status: "Scheduled" | "Confirmed" | "Checked-In" | "In Session" | "Completed" | "No-Show" | "Cancelled";
           service_type: string;
           cpt_code?: string | null;
           location?: string | null;
           notes?: string | null;
+          appointment_type?: string | null;
+          format?: "in_person" | "telehealth" | null;
+          room?: string | null;
+          recurring_group_id?: string | null;
+          recurring_pattern?: "weekly" | "biweekly" | "monthly" | null;
+          cancelled_reason?: "patient" | "provider" | "other" | null;
+          cancelled_at?: string | null;
+          provider_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -186,11 +202,19 @@ export type Database = {
           start_time?: string;
           end_time?: string;
           duration_minutes?: number;
-          status?: "Scheduled" | "Completed" | "No-Show" | "Cancelled";
+          status?: "Scheduled" | "Confirmed" | "Checked-In" | "In Session" | "Completed" | "No-Show" | "Cancelled";
           service_type?: string;
           cpt_code?: string | null;
           location?: string | null;
           notes?: string | null;
+          appointment_type?: string | null;
+          format?: "in_person" | "telehealth" | null;
+          room?: string | null;
+          recurring_group_id?: string | null;
+          recurring_pattern?: "weekly" | "biweekly" | "monthly" | null;
+          cancelled_reason?: "patient" | "provider" | "other" | null;
+          cancelled_at?: string | null;
+          provider_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -825,6 +849,114 @@ export type Database = {
           },
         ];
       };
+      appointment_reminders: {
+        Row: {
+          id: string;
+          practice_id: string;
+          appointment_id: string;
+          reminder_type: "24h" | "2h" | "custom";
+          scheduled_at: string;
+          sent_at: string | null;
+          channel: "email" | "sms" | "push";
+          status: "pending" | "sent" | "failed" | "cancelled";
+          error_message: string | null;
+          retry_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          practice_id: string;
+          appointment_id: string;
+          reminder_type: "24h" | "2h" | "custom";
+          scheduled_at: string;
+          sent_at?: string | null;
+          channel?: "email" | "sms" | "push";
+          status?: "pending" | "sent" | "failed" | "cancelled";
+          error_message?: string | null;
+          retry_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          practice_id?: string;
+          appointment_id?: string;
+          reminder_type?: "24h" | "2h" | "custom";
+          scheduled_at?: string;
+          sent_at?: string | null;
+          channel?: "email" | "sms" | "push";
+          status?: "pending" | "sent" | "failed" | "cancelled";
+          error_message?: string | null;
+          retry_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_reminders_practice_id_fkey";
+            columns: ["practice_id"];
+            isOneToOne: false;
+            referencedRelation: "practices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_reminders_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      appointment_status_history: {
+        Row: {
+          id: string;
+          practice_id: string;
+          appointment_id: string;
+          previous_status: string | null;
+          new_status: string;
+          changed_by: string | null;
+          change_reason: string | null;
+          changed_at: string;
+        };
+        Insert: {
+          id?: string;
+          practice_id: string;
+          appointment_id: string;
+          previous_status?: string | null;
+          new_status: string;
+          changed_by?: string | null;
+          change_reason?: string | null;
+          changed_at?: string;
+        };
+        Update: {
+          id?: string;
+          practice_id?: string;
+          appointment_id?: string;
+          previous_status?: string | null;
+          new_status?: string;
+          changed_by?: string | null;
+          change_reason?: string | null;
+          changed_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_status_history_practice_id_fkey";
+            columns: ["practice_id"];
+            isOneToOne: false;
+            referencedRelation: "practices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "appointment_status_history_appointment_id_fkey";
+            columns: ["appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -857,6 +989,15 @@ export type Review = Database["public"]["Tables"]["reviews"]["Row"];
 export type PrioritizedAction = Database["public"]["Tables"]["prioritized_actions"]["Row"];
 export type Communication = Database["public"]["Tables"]["communications"]["Row"];
 export type VisitSummary = Database["public"]["Tables"]["visit_summaries"]["Row"];
+
+// Schedule types
+export type AppointmentReminder = Database["public"]["Tables"]["appointment_reminders"]["Row"];
+export type AppointmentStatusHistory = Database["public"]["Tables"]["appointment_status_history"]["Row"];
+export type AppointmentReminderInsert = Database["public"]["Tables"]["appointment_reminders"]["Insert"];
+export type AppointmentStatusHistoryInsert = Database["public"]["Tables"]["appointment_status_history"]["Insert"];
+
+// Appointment status type
+export type AppointmentStatus = Appointment["status"];
 
 // Insert types
 export type PatientInsert = Database["public"]["Tables"]["patients"]["Insert"];

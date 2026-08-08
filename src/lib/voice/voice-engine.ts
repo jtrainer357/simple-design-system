@@ -223,6 +223,8 @@ class VoiceEngine {
    * Commands are sorted by priority (lower = first)
    */
   private executeCommand(commandText: string, originalTranscript: string): boolean {
+    console.log("[VoiceEngine] executeCommand:", { commandText, originalTranscript });
+
     // Sort commands by priority (ascending - lower priority value = checked first)
     const sortedCommands = [...this.commands].sort(
       (a, b) => (a.priority ?? 10) - (b.priority ?? 10)
@@ -232,6 +234,7 @@ class VoiceEngine {
       for (const pattern of command.patterns) {
         const match = commandText.match(pattern);
         if (match) {
+          console.log("[VoiceEngine] Matched command:", command.id, match);
           try {
             // Pass the full match array and original transcript to the action
             // If action returns false, continue to next command (not handled)
@@ -248,6 +251,7 @@ class VoiceEngine {
     }
 
     // No match found - that's okay, user might just be talking
+    console.log("[VoiceEngine] No command matched");
     return false;
   }
 

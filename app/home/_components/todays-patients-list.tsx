@@ -9,6 +9,8 @@ import { getTodayAppointments } from "@/src/lib/queries/appointments";
 import { isDatabasePopulated } from "@/src/lib/queries/practice";
 import type { AppointmentWithPatient } from "@/src/lib/queries/appointments";
 import type { OrchestrationContext } from "@/src/lib/orchestration/types";
+import { SYNTHETIC_APPOINTMENTS } from "@/src/lib/data/synthetic-appointments";
+import { SYNTHETIC_PATIENTS } from "@/src/lib/data/synthetic-patients";
 
 type AppointmentStatus = "ENDED" | "IN PROGRESS" | "CHECKED IN" | "SCHEDULED";
 
@@ -84,12 +86,46 @@ export function TodaysPatientsList({ className, onSelectPatient }: TodaysPatient
         const populated = await isDatabasePopulated();
         setDbReady(populated);
 
-        if (!populated) {
-          setLoading(false);
-          return;
+        // Try to get DB appointments first
+        let data: AppointmentWithPatient[] = [];
+        if (populated) {
+          data = await getTodayAppointments();
         }
 
-        const data = await getTodayAppointments();
+        // If no DB appointments, use synthetic data for today
+        if (data.length === 0) {
+          const today = new Date().toISOString().split("T")[0]!;
+          const syntheticToday = SYNTHETIC_APPOINTMENTS.filter((apt) => apt.date === today);
+
+          // Convert synthetic appointments to AppointmentWithPatient format
+          data = syntheticToday.map((apt) => {
+            const patient = SYNTHETIC_PATIENTS.find((p) => p.id === apt.patient_id);
+            return {
+              id: apt.id,
+              practice_id: "550e8400-e29b-41d4-a716-446655440000",
+              patient_id: apt.patient_id,
+              date: apt.date,
+              start_time: apt.start_time,
+              end_time: apt.end_time,
+              status: apt.status,
+              service_type: apt.service_type,
+              location: apt.location,
+              notes: apt.notes || null,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              patient: {
+                id: patient?.id || apt.patient_id,
+                first_name: patient?.first_name || apt.patient_name.split(" ")[0] || "Unknown",
+                last_name: patient?.last_name || apt.patient_name.split(" ")[1] || "Patient",
+                avatar_url: patient?.avatar_url || null,
+                risk_level: patient?.risk_level || "low",
+                date_of_birth: patient?.date_of_birth || "1990-01-01",
+              },
+            } as AppointmentWithPatient;
+          });
+          setDbReady(true); // Show as ready since we have synthetic data
+        }
+
         setAppointments(data);
       } catch (err) {
         console.error("Failed to load today's appointments:", err);

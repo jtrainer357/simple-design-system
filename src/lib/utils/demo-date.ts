@@ -1,11 +1,11 @@
 /**
- * Demo Date Utility
- * Returns Feb 6, 2026 as the "current" date for demo purposes
+ * Date Utility
+ * Returns the actual current date for accurate calendar display
  */
 
-// Demo date: Friday, February 6, 2026
-export const DEMO_DATE = "2026-02-06";
-export const DEMO_DATE_OBJECT = new Date("2026-02-06T12:00:00");
+// Use actual current date for accurate calendar display
+export const DEMO_DATE = new Date().toISOString().split("T")[0]!;
+export const DEMO_DATE_OBJECT = new Date();
 
 // Demo practice ID (used across all queries)
 export const DEMO_PRACTICE_ID = "550e8400-e29b-41d4-a716-446655440000";

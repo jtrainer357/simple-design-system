@@ -107,7 +107,7 @@ function generateDemoEvents(weekStart: Date): CalendarEvent[] {
     { name: "James Wilson", type: "Medication Review", color: "yellow" as const },
     { name: "Lisa Thompson", type: "Couples Therapy", color: "neutral" as const },
     { name: "Michael Brown", type: "Intake Evaluation", color: "green" as const },
-    { name: "Jennifer Davis", type: "EMDR Session", color: "blue" as const },
+    { name: "Jennifer Lee", type: "EMDR Session", color: "blue" as const },
     { name: "Robert Garcia", type: "Group Prep", color: "yellow" as const },
     { name: "Michelle Lee", type: "Family Session", color: "neutral" as const },
     { name: "Christopher Martinez", type: "Follow-up Session", color: "blue" as const },
@@ -476,11 +476,50 @@ export default function SchedulePage() {
     const handleVoiceMoveAppointment = (event: Event) => {
       const detail = (event as CustomEvent).detail as {
         appointmentId: string;
+        patientName?: string;
         newTime: { hours: number; minutes: number };
+        newDate?: Date | null;
       };
 
-      // If no specific appointment ID, use the selected one
-      const targetId = detail.appointmentId || selectedEventId;
+      console.log("[Schedule] voice-move-appointment received:", detail);
+      console.log("[Schedule] localDemoEvents count:", localDemoEvents.length);
+
+      // If no specific appointment ID, use the selected one or find by patient name
+      let targetId = detail.appointmentId || selectedEventId;
+
+      // If patient name provided, find their appointment
+      if (!targetId && detail.patientName) {
+        const normalizedName = detail.patientName.toLowerCase().trim();
+        console.log("[Schedule] Looking for patient:", normalizedName);
+        console.log("[Schedule] Available events:", localDemoEvents.map(e => e.title));
+        const matchingEvent = localDemoEvents.find((evt) => {
+          const eventTitle = evt.title.toLowerCase();
+          // Check if the event title contains the patient name
+          const match = eventTitle.includes(normalizedName) ||
+                 normalizedName.split(" ").every(part => eventTitle.includes(part));
+          if (match) console.log("[Schedule] Found match:", evt.title);
+          return match;
+        });
+        if (matchingEvent) {
+          targetId = matchingEvent.id;
+          setSelectedEventId(matchingEvent.id);
+          console.log("[Schedule] Target set to:", targetId);
+        }
+      }
+
+      // If still no target, find the first event for today to demo with
+      if (!targetId) {
+        const today = new Date();
+        const todayEvent = localDemoEvents.find(
+          (evt) =>
+            evt.startTime.getDate() === today.getDate() &&
+            evt.startTime.getMonth() === today.getMonth()
+        );
+        if (todayEvent) {
+          targetId = todayEvent.id;
+          setSelectedEventId(todayEvent.id);
+        }
+      }
 
       if (!targetId) {
         console.warn("No appointment selected for voice move command");
@@ -493,6 +532,17 @@ export default function SchedulePage() {
           if (evt.id === targetId) {
             const newStartTime = new Date(evt.startTime);
             const duration = evt.endTime.getTime() - evt.startTime.getTime();
+
+            // If we have a new date, change the date
+            if (detail.newDate) {
+              newStartTime.setFullYear(
+                detail.newDate.getFullYear(),
+                detail.newDate.getMonth(),
+                detail.newDate.getDate()
+              );
+            }
+
+            // Set the new time
             newStartTime.setHours(detail.newTime.hours, detail.newTime.minutes, 0, 0);
             const newEndTime = new Date(newStartTime.getTime() + duration);
 
@@ -515,14 +565,14 @@ export default function SchedulePage() {
       setTimeout(() => {
         setMovedEventId(null);
         setLocalDemoEvents((prev) => prev.map((evt) => ({ ...evt, justMoved: false })));
-      }, 1000);
+      }, 2000);
     };
 
     window.addEventListener("voice-move-appointment", handleVoiceMoveAppointment);
     return () => {
       window.removeEventListener("voice-move-appointment", handleVoiceMoveAppointment);
     };
-  }, [selectedEventId]);
+  }, [selectedEventId, localDemoEvents]);
 
   // Calculate week days - memoize weekStart to prevent infinite loops
   const weekStartTime = React.useMemo(
@@ -584,6 +634,76 @@ export default function SchedulePage() {
     setCurrentDate(DEMO_DATE_OBJECT);
     setSelectedDate(DEMO_DATE_OBJECT);
   };
+
+  // TEST: Direct function to move Jennifer Lee to tomorrow at 10am
+  const handleTestMoveJenniferLee = () => {
+    console.log("[TEST] Moving Jennifer Lee to tomorrow at 10am");
+    console.log("[TEST] localDemoEvents:", localDemoEvents.map(e => ({ id: e.id, title: e.title })));
+
+    // Find Jennifer Lee's appointment
+    const jenniferEvent = localDemoEvents.find((evt) =>
+      evt.title.toLowerCase().includes("jennifer lee")
+    );
+
+    if (!jenniferEvent) {
+      console.error("[TEST] Jennifer Lee not found!");
+      alert("Jennifer Lee's appointment not found in demo events");
+      return;
+    }
+
+    console.log("[TEST] Found Jennifer Lee:", jenniferEvent);
+
+    // Calculate tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    // Update the event
+    setLocalDemoEvents((prev) => {
+      return prev.map((evt) => {
+        if (evt.id === jenniferEvent.id) {
+          const newStartTime = new Date(evt.startTime);
+          const duration = evt.endTime.getTime() - evt.startTime.getTime();
+
+          // Set to tomorrow at 10am
+          newStartTime.setFullYear(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate());
+          newStartTime.setHours(10, 0, 0, 0);
+          const newEndTime = new Date(newStartTime.getTime() + duration);
+
+          console.log("[TEST] Moving from", evt.startTime, "to", newStartTime);
+
+          return {
+            ...evt,
+            startTime: newStartTime,
+            endTime: newEndTime,
+            justMoved: true,
+          };
+        }
+        return evt;
+      });
+    });
+
+    setSelectedEventId(jenniferEvent.id);
+    setMovedEventId(jenniferEvent.id);
+
+    // Clear animation after 2 seconds
+    setTimeout(() => {
+      setMovedEventId(null);
+      setLocalDemoEvents((prev) => prev.map((evt) => ({ ...evt, justMoved: false })));
+    }, 2000);
+  };
+
+  // Keyboard shortcut: Press 'J' to trigger Jennifer Lee move (backup for demo)
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only trigger if not in an input field
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'j' || e.key === 'J') {
+        handleTestMoveJenniferLee();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [localDemoEvents]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleEventToggle = (eventId: string, completed: boolean) => {
     setCompletedEvents((prev) => {

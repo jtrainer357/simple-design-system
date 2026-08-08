@@ -17,6 +17,8 @@ import type { PrioritizedActionWithPatient } from "@/src/lib/supabase/types";
 import type { AppointmentWithPatient } from "@/src/lib/queries/appointments";
 import type { OrchestrationContext } from "@/src/lib/orchestration/types";
 import { useCompletedPatients } from "@/src/components/orchestration";
+import { SYNTHETIC_APPOINTMENTS } from "@/src/lib/data/synthetic-appointments";
+import { SYNTHETIC_PATIENTS } from "@/src/lib/data/synthetic-patients";
 
 interface PriorityActionsSectionProps {
   className?: string;
@@ -162,16 +164,49 @@ export function PriorityActionsSection({
         const populated = await isDatabasePopulated();
         setDbReady(populated);
 
-        if (!populated) {
-          setLoading(false);
-          return;
+        // Fetch priority actions and today's appointments in parallel
+        let actionsData: PrioritizedActionWithPatient[] = [];
+        let apptsData: AppointmentWithPatient[] = [];
+
+        if (populated) {
+          [actionsData, apptsData] = await Promise.all([
+            getPriorityActions(),
+            getTodayAppointments(),
+          ]);
         }
 
-        // Fetch priority actions and today's appointments in parallel
-        const [actionsData, apptsData] = await Promise.all([
-          getPriorityActions(),
-          getTodayAppointments(),
-        ]);
+        // If no DB appointments, use synthetic data
+        if (apptsData.length === 0) {
+          const today = new Date().toISOString().split("T")[0]!;
+          const syntheticToday = SYNTHETIC_APPOINTMENTS.filter((apt) => apt.date === today);
+
+          apptsData = syntheticToday.map((apt) => {
+            const patient = SYNTHETIC_PATIENTS.find((p) => p.id === apt.patient_id);
+            return {
+              id: apt.id,
+              practice_id: "550e8400-e29b-41d4-a716-446655440000",
+              patient_id: apt.patient_id,
+              date: apt.date,
+              start_time: apt.start_time,
+              end_time: apt.end_time,
+              status: apt.status,
+              service_type: apt.service_type,
+              location: apt.location,
+              notes: apt.notes || null,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              patient: {
+                id: patient?.id || apt.patient_id,
+                first_name: patient?.first_name || apt.patient_name.split(" ")[0] || "Unknown",
+                last_name: patient?.last_name || apt.patient_name.split(" ")[1] || "Patient",
+                avatar_url: patient?.avatar_url || null,
+                risk_level: patient?.risk_level || "low",
+                date_of_birth: patient?.date_of_birth || "1990-01-01",
+              },
+            } as AppointmentWithPatient;
+          });
+          setDbReady(true); // Show as ready since we have synthetic data
+        }
 
         setActions(actionsData.slice(0, 3)); // Show top 3
         setTodayAppts(apptsData);
@@ -346,8 +381,8 @@ export function PriorityActionsSection({
     );
   }
 
-  // Empty state
-  if (actions.length === 0) {
+  // Empty state - only show if no actions AND no appointments
+  if (actions.length === 0 && todayAppts.length === 0) {
     return (
       <section className={className}>
         <div className="mb-10 flex items-center gap-4">
